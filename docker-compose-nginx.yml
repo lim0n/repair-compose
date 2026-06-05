@@ -1,0 +1,72 @@
+version: '3.8'
+
+services:
+  # 1. PostgreSQL Database
+  db:
+    image: postgres:16
+    container_name: repair_db
+    restart: always
+    environment:
+      POSTGRES_USER: backend
+      POSTGRES_PASSWORD: backend
+      POSTGRES_DB: backend
+      PG_DATA: /var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - db-net
+    volumes:
+      - postgres_data:/var/lib/postgresql/data # Persists data between restarts
+
+  # 2. NestJS Backend
+  api:
+    build:
+      context: https://github.com/lim0n/repair-nest.git
+      dockerfile: Dockerfile
+    container_name: repair_nest
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USERNAME: backend
+      DB_PASSWORD: backend
+      DB_NAME: backend
+    depends_on:
+      - db # Ensures database starts before the backend
+    # env_file:
+    #   - .production.env
+    networks:
+      - frontend-net
+      - db-net
+
+  # 3. Angular Frontend
+  frontend:
+    build:
+      context: https://github.com/lim0n/repair-web.git
+      dockerfile: Dockerfile-nginx
+    container_name: repair_web
+    ports:
+      - "80:80"
+      # - "4000:80" # Maps Nginx port 80 to host 4000
+    environment:
+      API_URL: http://localhost
+      API_PATH_PREFIX: api
+    depends_on:
+      - api
+    networks:
+      - frontend-net
+
+# Defined Volume for Persistence
+volumes:
+  postgres_data: # Keeps your database records even if containers are deleted
+
+networks:
+  db-net:
+    driver: bridge
+    # Internal isolates the db-net so Angular cannot talk directly to the database
+    internal: true 
+  frontend-net:
+    driver: bridge
