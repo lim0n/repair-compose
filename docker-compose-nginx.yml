@@ -47,6 +47,7 @@ services:
     build:
       context: https://github.com/lim0n/repair-web.git
       dockerfile: Dockerfile-nginx
+      # dockerfile: Dockerfile
     container_name: repair_web
     ports:
       - "80:80"

@@ -1,0 +1,86 @@
+version: '3.8'
+
+services:
+
+  # 1. PostgreSQL Database
+  db:
+    image: postgres:16
+    container_name: repair_db
+    restart: always
+    environment:
+      POSTGRES_USER: backend
+      POSTGRES_PASSWORD: backend
+      POSTGRES_DB: backend
+      PG_DATA: /var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - db-net
+    volumes:
+      - postgres_data:/var/lib/postgresql/data # Persists data between restarts
+
+
+  proxy:
+    image: nginx:stable-alpine
+    ports: ["80:80"]
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    restart: always
+    depends_on: [api, frontend]
+    networks:
+      - frontend-net
+
+  api:
+    build:
+      context: https://github.com/lim0n/repair-nest.git
+      dockerfile: Dockerfile
+    container_name: repair_nest
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USERNAME: backend
+      DB_PASSWORD: backend
+      DB_NAME: backend
+    depends_on:
+      - db # Ensures database starts before the backend
+    # env_file:
+    #   - .production.env
+    networks:
+      - frontend-net
+      - db-net
+    expose: ["3000"] # Expose 3000 internally
+
+  frontend:
+    # build:
+    #   context: https://github.com/lim0n/repair-web.git
+    #   dockerfile: Dockerfile
+    image: lim0n/repair-web:0.9.5.17.local
+
+
+    container_name: repair_web
+    environment:
+      API_URL: http://localhost:80
+      API_PATH_PREFIX: api
+    ports:
+      - "4000:4000" # Maps Nginx port 80 to host 4000
+    depends_on:
+      - api
+    networks:
+      - frontend-net
+    expose: ["4000"] # Expose 4000 internally
+
+# Defined Volume for Persistence
+volumes:
+  postgres_data: # Keeps your database records even if containers are deleted
+
+networks:
+  db-net:
+    driver: bridge
+    # Internal isolates the db-net so Angular cannot talk directly to the database
+    internal: true 
+  frontend-net:
+    driver: bridge

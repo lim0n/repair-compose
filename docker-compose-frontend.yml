@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+
+  proxy:
+    image: nginx:stable-alpine
+    ports: ["80:80"]
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on: [api, frontend]
+    networks:
+      - frontend-net
+
+  frontend:
+    build:
+      context: https://github.com/lim0n/repair-web.git
+      dockerfile: Dockerfile
+    container_name: repair_web
+    environment:
+      API_URL: http://localhost:80
+      API_PATH_PREFIX: api
+    ports:
+      - "4000:4000" # Maps Nginx port 80 to host 4000
+    depends_on:
+      - api
+    networks:
+      - frontend-net
+    expose: ["4000"] # Expose 4000 internally
+
+networks:
+  frontend-net:
+    driver: bridge
